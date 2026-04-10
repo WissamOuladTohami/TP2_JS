@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Station Météo Live 🌡️</title>
+    
+    <style>
+        :root {
+            --bg-color: #1a1a2e; /* Fond foncé comme ton image */
+            --card-bg: #16213e; /* Fond des cartes */
+            --text-color: #e94560; /* Rouge/Rose vif pour les titres */
+            --text-secondary: #ffffff; /* Blanc pour le texte */
+            --border-color: #0f3460;
+            --accent-max: #ff9f43; /* Orange pour Tmax */
+            --accent-min: #0abde3; /* Bleu pour Tmin */
+            --accent-rain: #2ecc71; /* Vert pour la pluie */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-secondary);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--text-color);
+            margin-bottom: 30px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .main-container {
+            display: flex;
+            width: 95%;
+            max-width: 1400px;
+            gap: 20px;
+        }
+
+        /* Style de la Carte Tableau */
+        .table-container {
+            flex: 1;
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th {
+            color: var(--text-color);
+            text-align: left;
+            padding: 12px;
+            border-bottom: 2px solid var(--border-color);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid rgba(15, 52, 96, 0.5);
+        }
+
+        /* Couleurs spécifiques aux données dans le tableau */
+        .temp-max { color: var(--accent-max); font-weight: bold; }
+        .temp-min { color: var(--accent-min); font-weight: bold; }
+        .rain-val { color: var(--accent-rain); font-weight: bold; }
+
+        /* Style de la Carte Graphiques */
+        .charts-container {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .chart-card {
+            background-color: var(--card-bg);
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            border: 1px solid var(--border-color);
+            height: 280px; /* Hauteur fixe pour les cartes */
+        }
+
+        .chart-card h2 {
+            font-size: 1.1rem;
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Station Météo Live 🌡️</h1>
+
+    <div class="main-container">
+        
+        <div class="table-container">
+            <table id="myTable">
+                <thead>
+                    <tr>
+                        <th>📅 Mois</th>
+                        <th>🌡️ Max / Min (°C)</th>
+                        <th>☔ Pluie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+            </table>
+        </div>
+
+        <div class="charts-container">
+            
+            <div class="chart-card">
+                <h2>📈 Historique des Températures</h2>
+                <canvas id="myChart"></canvas>
+            </div>
+
+            <div class="chart-card">
+                <h2>📊 Jours de Précipitations</h2>
+                <canvas id="myChart1"></canvas>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script src="node_modules/chart.js/dist/chart.umd.js"></script>
+    <script src="node_modules/jquery/dist/jquery.min.js"></script>
+
+    <script>
+        // Configuration globale de Chart.js pour le mode sombre
+        Chart.defaults.color = '#ffffff'; // Texte en blanc
+        Chart.defaults.scale.grid.color = 'rgba(255, 255, 255, 0.1)'; // Grille discrète
+
+        // 1) Tableaux d'historique
+        var mois_tab = [];
+        var max_tab = [];
+        var min_tab = [];
+        var pluie_tab = [];
+
+        // 2) Graphique Températures (Couleurs assorties)
+        var ctxTemp = document.getElementById("myChart").getContext("2d");
+        var chartTemp = new Chart(ctxTemp, {
+            type: "line",
+            data: {
+                labels: mois_tab,
+                datasets: [
+                    { 
+                        label: "Max. (°C)", 
+                        data: max_tab, 
+                        borderColor: "#ff9f43", // Orange
+                        backgroundColor: "rgba(255, 159, 67, 0.1)",
+                        fill: true,
+                        tension: 0.4 
+                    },
+                    { 
+                        label: "Min. (°C)", 
+                        data: min_tab, 
+                        borderColor: "#0abde3", // Bleu
+                        tension: 0.4 
+                    }
+                ]
+            },
+            options: { 
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: false } } // Pas besoin de commencer à zéro pour les températures
+            }
+        });
+
+        // 3) Graphique Pluie (Couleur assortie)
+        var ctxPluie = document.getElementById("myChart1").getContext("2d");
+        var chartPluie = new Chart(ctxPluie, {
+            type: "bar",
+            data: {
+                labels: mois_tab,
+                datasets: [{ 
+                    label: "Jours de pluie", 
+                    data: pluie_tab,
+                    backgroundColor: "#2ecc71", // Vert
+                    borderRadius: 5 // Barres arrondies
+                }]
+            },
+            options: { 
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true } } 
+            }
+        });
+
+        // 4) Connexion WebSocket
+        var ws = new WebSocket("ws://localhost:5002");
+
+        ws.onmessage = function (evt) {
+            var data = JSON.parse(evt.data);
+
+            // 6) Mise à jour des données
+            mois_tab.push(data.mois);
+            max_tab.push(Number(data.tmax));
+            min_tab.push(Number(data.tmin));
+            pluie_tab.push(Number(data.pluie));
+
+            // 7) Ajout dans le tableau avec style et emojis
+            var row = `<tr>
+                <td><strong>${data.mois}</strong></td>
+                <td>
+                    <span class="temp-max">${data.tmax}°</span> / 
+                    <span class="temp-min">${data.tmin}°</span>
+                </td>
+                <td><span class="rain-val">${data.pluie} jours</span> 💧</td>
+            </tr>`;
+            $("#myTable tbody").append(row);
+
+            // 8) Refresh
+            chartTemp.update();
+            chartPluie.update();
+        };
+
+        ws.onopen = function() { console.log("✅ Connecté au serveur météo"); };
+        ws.onerror = function(err) { console.error("❌ Erreur WebSocket"); };
+    </script>
+</body>
+</html>
